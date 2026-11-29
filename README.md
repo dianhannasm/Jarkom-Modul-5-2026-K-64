@@ -127,7 +127,8 @@ Pohon pembagian IP digunakan untuk memperlihatkan hierarki alokasi alamat dari j
 
 Gambar pohon pembagian IP kelompok K-64:
 
-![Pohon Pembagian IP VLSM](assets/pohon-vlsm.png)
+<img width="4096" height="778" alt="pohon-vlsm" src="https://github.com/user-attachments/assets/987931f8-d571-4977-b2ba-0071bd1fd4a3" />  
+
 
 Subnet yang dilingkari merupakan jalur LAN Lab, tempat Dummy-Plug berada, menuju LAN Monolith, tempat Armisael berada. Kedua perangkat berada pada subnet yang berbeda dan terhubung melalui jalur routing jaringan.
 
