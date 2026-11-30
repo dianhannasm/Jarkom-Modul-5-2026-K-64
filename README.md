@@ -326,6 +326,482 @@ Counter menunjukkan jumlah paket dan byte yang telah melewati aturan NAT. Kenaik
 
 ![Counter NAT Gendo](assets/04-gendou.png)
 
+# Soal 5 - Konfigurasi Firewall pada Gendou
+
+## 5.1. Tujuan
+
+Gendou merupakan router yang berhubungan langsung dengan NAT1 sehingga perlu dilindungi dari koneksi masuk yang tidak diizinkan. Default policy pada chain INPUT dan FORWARD diubah menjadi DROP, sedangkan OUTPUT tetap ACCEPT. Akses internet dari jaringan internal, komunikasi antar-LAN, dan paket balasan harus tetap berjalan.
+
+## 5.2. Konfigurasi
+
+Firewall dikonfigurasi menggunakan iptables pada Gendou. Interface WAN adalah `eth0`, sedangkan prefix jaringan internal adalah `192.243.0.0/21`. Berikut aturan akhir yang diterapkan melalui konfigurasi `gendou.sh`:
+
+```bash
+iptables -P INPUT DROP
+iptables -P FORWARD DROP
+iptables -P OUTPUT ACCEPT
+iptables -A INPUT -i lo -j ACCEPT
+iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A INPUT -i eth0 -p udp --sport 67 --dport 68 -j ACCEPT
+iptables -A INPUT -s 192.243.0.0/21 ! -i eth0 -j ACCEPT
+iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A FORWARD -s 192.243.0.0/21 ! -i eth0 -o eth0 -j ACCEPT
+iptables -A FORWARD -s 192.243.0.0/21 -d 192.243.0.0/21 ! -i eth0 ! -o eth0 -j ACCEPT
+```
+
+| Aturan | Fungsi |
+|---|---|
+| INPUT DROP | Membuang paket masuk ke router yang tidak memenuhi pengecualian |
+| FORWARD DROP | Membuang paket transit yang tidak diizinkan |
+| OUTPUT ACCEPT | Mengizinkan paket yang berasal dari router |
+| Loopback | Mengizinkan komunikasi lokal |
+| ESTABLISHED,RELATED | Mengizinkan paket balasan dan koneksi terkait |
+| UDP 67 ke 68 pada eth0 | Mengizinkan balasan DHCP dari NAT1 |
+| Internal ke Gendou | Mengizinkan akses router dari jaringan internal |
+| Internal ke WAN | Mengizinkan akses internet |
+| Internal ke internal | Mengizinkan komunikasi antar-LAN yang melewati Gendou |
+
+Aturan MASQUERADE pada Soal 4 tetap dipertahankan. Daftar di atas menggambarkan rule akhir, bukan script yang perlu ditambahkan kembali ke firewall yang sudah aktif.
+
+## 5.3. Pengujian
+
+Pemeriksaan dilakukan pada Gendou menggunakan `iptables -S` dan `iptables -t nat -S`. Pengujian konektivitas dilakukan dari Armisael sebelum isolasi Soal 19:
+
+```bash
+ping -c 4 8.8.8.8
+ping -c 4 deb.debian.org
+```
+
+Kedua pengujian berhasil dengan 0% packet loss. Setelah pemulihan topologi, pengujian dari Unit-01 ke internet dan domain juga berhasil. Pengujian 25 host sebelum firewall lanjutan dipasang menunjukkan bahwa komunikasi antar-LAN tetap berjalan. Pemblokiran koneksi baru dari WAN ditunjukkan melalui default policy dan aturan firewall; pengujian aktif dari sisi WAN tidak didokumentasikan secara terpisah.
+
+**Dokumentasi yang disertakan:**
+
+![Firewall Gendou dan pengujian internet Armisael](assets/05-firewall-gendou.png)
+
+# Soal 6 - Konfigurasi IP Statis pada Seluruh Host
+
+## 6.1. Tujuan
+
+Seluruh host non-router diberikan alamat IP statis sesuai pembagian VLSM pada Soal 1. Konfigurasi IP, subnet mask, gateway, dan DNS disimpan agar dapat digunakan kembali setelah node direstart.
+
+## 6.2. Konfigurasi
+
+Konfigurasi dilakukan melalui script `/root/soal6.sh` yang memilih parameter berdasarkan hostname. Alamat IP diterapkan pada interface `eth0`, default route diarahkan menuju gateway subnet masing-masing, dan DNS menggunakan `8.8.8.8`.
+
+| Node | IP Address | Gateway |
+|---|---|---|
+| Quarters | `192.243.0.2/23` | `192.243.0.1` |
+| Comm-Net | `192.243.2.2/24` | `192.243.2.1` |
+| Hangar-Crew | `192.243.3.2/25` | `192.243.3.1` |
+| Sachiel | `192.243.3.130/26` | `192.243.3.129` |
+| Medic-Bay | `192.243.3.194/27` | `192.243.3.193` |
+| Pen-Pen | `192.243.3.195/27` | `192.243.3.193` |
+| Relay-Node | `192.243.3.226/27` | `192.243.3.225` |
+| Garden-Staff | `192.243.4.2/27` | `192.243.4.1` |
+| Dock-Crew | `192.243.4.34/28` | `192.243.4.33` |
+| Entry-Plug | `192.243.4.50/29` | `192.243.4.49` |
+| Dummy-Plug | `192.243.4.51/29` | `192.243.4.49` |
+| Magi-Casper | `192.243.4.58/29` | `192.243.4.57` |
+| Magi-Balthasar | `192.243.4.59/29` | `192.243.4.57` |
+| Magi-Melchior | `192.243.4.60/29` | `192.243.4.57` |
+| Unit-01 | `192.243.4.66/29` | `192.243.4.65` |
+| Unit-02 | `192.243.4.67/29` | `192.243.4.65` |
+| Unit-00 | `192.243.4.68/29` | `192.243.4.65` |
+| Lilith | `192.243.4.74/29` | `192.243.4.73` |
+| Adam | `192.243.4.75/29` | `192.243.4.73` |
+| Zeruel | `192.243.4.82/29` | `192.243.4.81` |
+| Armisael | `192.243.4.83/29` | `192.243.4.81` |
+| Radar-Array | `192.243.4.90/29` | `192.243.4.89` |
+| Archive-Vault | `192.243.4.98/30` | `192.243.4.97` |
+| Spy | `192.243.4.102/30` | `192.243.4.101` |
+| Tokyo3-Core | `192.243.4.106/30` | `192.243.4.105` |
+
+Sebagai contoh, konfigurasi `/etc/network/interfaces` pada Unit-01 adalah:
+
+```text
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet static
+    address 192.243.4.66
+    netmask 255.255.255.248
+    gateway 192.243.4.65
+    up echo nameserver 8.8.8.8 > /etc/resolv.conf
+```
+
+## 6.3. Pengujian dan Kendala
+
+Pemeriksaan pada Unit-01 dilakukan sebelum dan sesudah restart menggunakan:
+
+```bash
+ip -br a
+ip route
+cat /etc/network/interfaces
+ping -c 4 192.243.4.65
+```
+
+Alamat IP dan gateway Unit-01 tetap sesuai serta ping menuju gateway berhasil. Pengujian seluruh host dilakukan dari Gendou dengan script `/root/cek-soal6.sh`.
+
+Pada pemulihan awal, empat host (Sachiel, Lilith, Zeruel, dan Armisael) sempat kehilangan konfigurasi IP. Script konfigurasi dipasang kembali pada host tersebut. Setelah perbaikan, seluruh 25 host berhasil dijangkau. Pemeriksaan ulang pada 30 November 2026 sebelum firewall lanjutan dan isolasi dipulihkan juga menghasilkan 25/25 OK.
+
+**Dokumentasi yang disertakan:**
+
+![Konfigurasi dan pengujian Unit-01](assets/06-unit01.png)
+
+![Unit-01 setelah restart](assets/06-unit01-restart.png)
+
+![Pengujian 25 host](assets/06-cek-host.png)
+
+# Soal 7 - Konfigurasi TCP Listener pada MAGI
+
+### Tujuan
+
+Ketiga node MAGI harus dapat menerima pesan TCP. Magi-Casper dan Magi-Melchior menggunakan port 5000, sedangkan Magi-Balthasar menggunakan port 5000 dan 5001.
+
+### Konfigurasi
+
+Template yang digunakan adalah Alpine Linux sehingga instalasi paket dilakukan menggunakan `apk`, bukan `apt`. Netcat yang digunakan adalah `netcat-openbsd`.
+
+```bash
+apk update
+apk add netcat-openbsd
+```
+
+Script `/root/soal7.sh` menjalankan listener berdasarkan hostname. Contoh perintah listener untuk port 5000:
+
+```bash
+PORT=5000
+nohup /usr/bin/nc -4 -l -k -d "$PORT" >> "/root/port-$PORT.log" 2>> "/root/error-$PORT.log" < /dev/null &
+```
+
+Opsi `-l` menjalankan mode listen, `-k` mempertahankan listener untuk koneksi berikutnya, dan `-d` mencegah pembacaan dari stdin. Pesan yang diterima disimpan pada file log. Listener dijalankan di background agar terminal tetap dapat digunakan.
+
+| Node | IP Address | Port TCP |
+|---|---|---|
+| Magi-Casper | `192.243.4.58` | 5000 |
+| Magi-Balthasar | `192.243.4.59` | 5000, 5001 |
+| Magi-Melchior | `192.243.4.60` | 5000 |
+
+### Pengujian
+
+Pada tahap awal, pengiriman pesan dilakukan dari Lilith. Berikut contoh perintah pengujian:
+
+```bash
+echo "Test Casper" | nc -N -w 3 192.243.4.58 5000
+echo "Test Balthasar 5000" | nc -N -w 3 192.243.4.59 5000
+echo "Test Balthasar 5001" | nc -N -w 3 192.243.4.59 5001
+echo "Test Melchior" | nc -N -w 3 192.243.4.60 5000
+```
+
+Pada masing-masing MAGI, listener dan pesan diperiksa menggunakan `netstat -lnt` dan `tail -n 5 /root/port-500*.log`. Keempat port berhasil digunakan. Setelah Soal 13 diterapkan, pengujian Balthasar dilakukan dari Casper sebagai sumber yang diizinkan, bukan Lilith.
+
+**Dokumentasi yang disertakan:**
+
+![Konfigurasi listener MAGI](assets/07-listener-magi.png)
+
+![Pengiriman dan penerimaan pesan MAGI](assets/07-test-magi.png)
+
+# Soal 8 - Pengujian Layanan TCP Pen-Pen dan Tokyo3-Core
+
+### Tujuan
+
+Pen-Pen dan Tokyo3-Core menyediakan layanan TCP port 80 yang mengembalikan pesan `Welcome to {hostname}`. Tokyo3-Core juga menyediakan port 8080 dengan pesan khusus. Pengujian port tertutup dilakukan sebagai pembanding kondisi layanan normal.
+
+### Konfigurasi
+
+Listener menggunakan netcat-openbsd melalui `/root/soal8.sh`. Layanan mengirimkan pesan sesuai hostname dan port ketika client terhubung.
+
+| Node | IP Address | Port | Respons |
+|---|---|---:|---|
+| Pen-Pen | `192.243.3.195` | 80 | `Welcome to Pen-Pen` |
+| Tokyo3-Core | `192.243.4.106` | 80 | `Welcome to Tokyo3-Core` |
+| Tokyo3-Core | `192.243.4.106` | 8080 | `syifa imutz` |
+
+### Pengujian
+
+Pengujian layanan dapat dilakukan menggunakan perintah berikut:
+
+```bash
+nc -N -w 3 192.243.3.195 80 < /dev/null
+nc -N -w 3 192.243.4.106 80 < /dev/null
+nc -N -w 3 192.243.4.106 8080 < /dev/null
+time nc -zv -w 5 192.243.3.195 22
+time nc -zv -w 5 192.243.4.106 22
+```
+
+| Pengujian | Hasil |
+|---|---|
+| Pen-Pen TCP 80 | Pesan `Welcome to Pen-Pen` diterima |
+| Tokyo3-Core TCP 80 | Pesan `Welcome to Tokyo3-Core` diterima |
+| Tokyo3-Core TCP 8080 | Pesan `syifa imutz` diterima |
+| TCP 22 | Connection refused |
+
+Port 22 tidak memiliki listener sehingga sistem mengirim TCP reset. Penolakan tersebut berbeda dengan DROP yang menyebabkan client menunggu hingga timeout. Pengujian setelah pemulihan topologi dari Casper kembali menghasilkan ketiga pesan layanan yang sesuai.
+
+**Dokumentasi yang disertakan:**
+
+![Listener Pen-Pen dan Tokyo3-Core](assets/08-listener.png)
+
+![Pengujian respons dan port tertutup](assets/08-test-layanan.png)
+
+# Soal 9 - Troubleshooting Routing pada Shigeru
+
+### Tujuan
+
+Setelah script sabotase `break_routing.sh` dijalankan pada Shigeru, Lilith tidak dapat menghubungi Armisael. Namun, Armisael masih dapat menghubungi gateway pada subnet Monolith. Troubleshooting dilakukan untuk menemukan dan memperbaiki seluruh perubahan routing.
+
+### Diagnosis
+
+Kondisi normal disimpan sebelum sabotase. Setelah sabotase, dilakukan pemeriksaan interface, routing seluruh tabel, policy routing, IP forwarding, dan firewall.
+
+```bash
+ip -br a
+ip route show table all
+ip rule
+sysctl net.ipv4.ip_forward
+iptables -S
+diff /root/routing-normal.txt /root/routing-rusak.txt
+diff /root/ip-rule-normal.txt /root/ip-rule-rusak.txt
+diff /root/firewall-normal.rules /root/firewall-rusak.rules
+```
+
+Hasil diagnosis menunjukkan lima perubahan berikut:
+
+| Komponen | Kondisi setelah sabotase | Dampak |
+|---|---|---|
+| IP forwarding | `0` | Paket antar-interface tidak diteruskan |
+| Default route | Via `192.243.4.170` dev eth2 | Paket keluar salah arah menuju Makoto |
+| Blackhole route | `192.243.4.72/29` | Paket menuju Dogma dibuang |
+| Table 100 | `unreachable default` | Tujuan pada tabel tersebut tidak dapat dicapai |
+| Policy routing | `pref 90 iif eth1 lookup 100` | Paket dari Monolith diarahkan ke tabel 100 |
+
+Armisael masih dapat melakukan ping ke gateway `192.243.4.81` karena berada dalam subnet yang sama, sehingga komunikasi tersebut tidak memerlukan forwarding antar-interface.
+
+### Perbaikan
+
+Perbaikan dilakukan melalui `/root/soal9.sh` pada Shigeru:
+
+```bash
+ip rule del pref 90 iif eth1 lookup 100 2>/dev/null || true
+ip route del unreachable default table 100 2>/dev/null || true
+ip route del blackhole 192.243.4.72/29 2>/dev/null || true
+ip route replace default via 192.243.4.129 dev eth0
+sysctl -w net.ipv4.ip_forward=1
+```
+
+Konfigurasi IP interface dan firewall tidak perlu diubah. Default route dikembalikan menuju Gendou, rute dan policy tambahan dihapus, serta IP forwarding diaktifkan kembali.
+
+### Pengujian
+
+Dari Lilith dilakukan ping menuju Armisael (`192.243.4.83`). Dari Armisael dilakukan ping menuju gateway (`192.243.4.81`).
+
+| Pengujian | Sebelum sabotase | Saat sabotase | Setelah perbaikan |
+|---|---|---|---|
+| Lilith ke Armisael | Berhasil | 100% packet loss | Berhasil |
+| Armisael ke gateway | Berhasil | Berhasil | Berhasil |
+
+Pemeriksaan akhir menunjukkan default route menuju `192.243.4.129`, IP forwarding bernilai 1, serta tidak ada lagi blackhole, unreachable route dan policy tambahan. Pengujian ini dilakukan sebelum pembatasan Soal 18 dan isolasi Soal 19. Pada kondisi akhir praktikum, ping dari Casper menuju Zeruel digunakan sebagai pengujian routing yang diizinkan.
+
+**Dokumentasi yang disertakan:**
+
+![Diagnosis routing Shigeru](assets/09-diagnosis.png)
+
+![Ping Lilith saat sabotase](assets/09-lilith.png)
+
+![Ping Armisael menuju gateway](assets/09-armisael.png)
+
+![Pengujian setelah perbaikan](assets/09-perbaikan.png)
+
+# Soal 10 - Troubleshooting NAT pada Misato dan Gendou
+
+### Tujuan
+
+Setelah script `break_nat.sh` dijalankan pada Misato dan Gendou, subnet Cage tidak dapat mengakses internet. Komunikasi internal masih dapat dilakukan, sedangkan Spy tetap dapat mengakses internet.
+
+### Diagnosis
+
+Konfigurasi sebelum dan sesudah sabotase dibandingkan pada kedua router menggunakan:
+
+```bash
+iptables -t nat -S
+iptables -t nat -L -n -v --line-numbers
+ip route
+ip rule
+sysctl net.ipv4.ip_forward
+diff /root/soal10-normal.rules /root/soal10-rusak.rules
+```
+
+Ditemukan dua aturan yang mengganggu NAT:
+
+| Router | Aturan sabotase | Dampak |
+|---|---|---|
+| Misato | SNAT dari Cage menuju `172.31.99.1` untuk traffic di luar `192.243.0.0/16` melalui eth0 | Alamat sumber diubah menjadi alamat yang tidak sesuai |
+| Gendou | RETURN pada POSTROUTING untuk sumber `192.243.4.64/29` melalui eth0 | Traffic Cage yang masih menggunakan IP asli melewati proses MASQUERADE |
+
+Spy tidak terdampak karena kedua aturan tersebut menargetkan subnet Cage (`192.243.4.64/29`), bukan subnet Intel.
+
+### Perbaikan
+
+Pada Misato, rule SNAT palsu dihapus. Pada Gendou, rule RETURN dihapus dan MASQUERADE Soal 4 dipertahankan. Kedua node menggunakan file `/root/soal10.sh` dengan isi yang berbeda sesuai fungsi router.
+
+Perintah inti pada Misato:
+
+```bash
+iptables -t nat -D POSTROUTING -s 192.243.4.64/29 ! -d 192.243.0.0/16 -o eth0 -j SNAT --to-source 172.31.99.1
+```
+
+Perintah inti pada Gendou:
+
+```bash
+iptables -t nat -D POSTROUTING -s 192.243.4.64/29 -o eth0 -j RETURN
+iptables -t nat -C POSTROUTING -s 192.243.0.0/21 -o eth0 -j MASQUERADE 2>/dev/null || \
+iptables -t nat -A POSTROUTING -s 192.243.0.0/21 -o eth0 -j MASQUERADE
+```
+
+Pada script aktual, penghapusan menggunakan pemeriksaan `iptables -C` dalam perulangan agar seluruh rule sabotase yang cocok dihapus tanpa menambahkan duplikasi rule NAT. Firewall Gendou dengan policy INPUT dan FORWARD DROP tetap dipertahankan.
+
+### Pengujian
+
+Pengujian dilakukan dari Unit-01 dan Spy. Unit-01 juga digunakan untuk memeriksa komunikasi menuju Lilith dan DNS.
+
+| Pengujian | Saat sabotase | Setelah perbaikan |
+|---|---|---|
+| Unit-01 ke `8.8.8.8` | Gagal | Berhasil |
+| Unit-01 ke Lilith (`192.243.4.74`) | Berhasil | Berhasil |
+| Spy ke `8.8.8.8` | Berhasil | Berhasil |
+| Unit-01 ke `deb.debian.org` | — | Berhasil |
+
+Pemeriksaan tabel NAT menunjukkan rule SNAT palsu dan RETURN telah hilang. MASQUERADE hanya diterapkan pada traffic internal yang keluar melalui WAN Gendou.
+
+**Dokumentasi yang disertakan:**
+
+![Pengujian Cage dan Spy saat sabotase](assets/10-sabotase.png)
+
+![Diagnosis NAT Misato dan Gendou](assets/10-diagnosis.png)
+
+![Pengujian setelah perbaikan NAT](assets/10-perbaikan.png)
+
+![Pemeriksaan counter NAT](assets/10-counter.png)
+
+# Soal 11 - Pemblokiran ICMP Echo-request pada Casper
+
+### Tujuan
+
+Magi-Casper tidak boleh dapat diping oleh node lain. Namun, Casper harus tetap dapat melakukan ping keluar dan menerima koneksi TCP pada port 5000.
+
+### Konfigurasi
+
+Aturan diterapkan pada chain INPUT Casper melalui `/root/soal11.sh`. Hanya ICMP echo-request yang diblokir, bukan seluruh paket ICMP.
+
+```bash
+iptables -C INPUT -p icmp --icmp-type echo-request -j DROP 2>/dev/null || \
+iptables -I INPUT 1 -p icmp --icmp-type echo-request -j DROP
+```
+
+Dengan demikian, paket echo-reply dari ping yang dilakukan Casper tidak ikut diblokir oleh aturan tersebut. Traffic TCP port 5000 juga tidak terpengaruh oleh aturan ICMP.
+
+### Pengujian
+
+| Sumber | Tujuan | Pengujian | Hasil |
+|---|---|---|---|
+| Lilith | Casper | Ping | 100% packet loss |
+| Balthasar | Casper | Ping | 100% packet loss |
+| Casper | Lilith | Ping | Berhasil |
+| Casper | Balthasar | Ping | Berhasil |
+| Casper | `8.8.8.8` | Ping | Berhasil |
+| Lilith | Casper | TCP 5000 | Berhasil |
+
+Pesan dikirim dari Lilith menggunakan netcat:
+
+```bash
+echo "Test TCP soal 11 dari Lilith" | nc -N -w 3 192.243.4.58 5000
+```
+
+Pada Casper dilakukan pemeriksaan log `/root/port-5000.log` serta counter chain INPUT. Pesan berhasil diterima meskipun ping masuk diblokir.
+
+**Dokumentasi yang disertakan:**
+
+![Pengujian ping masuk Casper](assets/11-ping-masuk.png)
+
+![Pengujian ping keluar dan TCP Casper](assets/11-ping-tcp.png)
+
+# Soal 12 - Troubleshooting dan Hardening Firewall Casper
+
+### Tujuan
+
+Setelah script `break_fw.sh` dijalankan, Casper mengalami gangguan konektivitas. Perbaikan harus mempertahankan default policy INPUT DROP, memulihkan ping keluar, resolusi DNS dan package update, serta mengizinkan layanan TCP 5000. Pembatasan ping masuk pada Soal 11 tetap berlaku.
+
+### Diagnosis
+
+Pemeriksaan dilakukan pada konfigurasi IP, routing, DNS, listener dan firewall. Konfigurasi sebelum dan sesudah sabotase dibandingkan menggunakan:
+
+```bash
+iptables -S
+iptables -L INPUT -n -v --line-numbers
+iptables -L OUTPUT -n -v --line-numbers
+cat /etc/resolv.conf
+netstat -lnt
+diff /root/soal12-normal.rules /root/soal12-rusak.rules
+```
+
+Rule DROP untuk seluruh ICMP mengganggu penerimaan echo-reply. Rule OUTPUT yang memblokir UDP port 53 mengganggu resolusi DNS. Dengan policy INPUT DROP, paket balasan dan koneksi baru ke layanan yang diperlukan juga harus diizinkan secara eksplisit.
+
+### Perbaikan
+
+Perbaikan dilakukan dengan `/root/soal12.sh`. Rule DROP seluruh ICMP dan DROP UDP port 53 pada OUTPUT dihapus. Rule echo-request DROP dipertahankan, paket ESTABLISHED,RELATED diizinkan dan koneksi baru TCP port 5000 diterima.
+
+Konfigurasi akhir berdasarkan output `iptables -S`:
+
+```bash
+-P INPUT DROP
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-A INPUT -i lo -j ACCEPT
+-A INPUT -p icmp -m icmp --icmp-type 8 -j DROP
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -p tcp -m tcp --dport 5000 -m conntrack --ctstate NEW -j ACCEPT
+```
+
+Aturan loopback yang telah tersedia dipertahankan. Policy INPUT DROP memastikan paket yang tidak sesuai dengan pengecualian dibuang.
+
+### Pengujian
+
+Dari Casper:
+
+```bash
+ping -c 4 8.8.8.8
+ping -c 4 deb.debian.org
+apk update
+echo "Exit code: $?"
+```
+
+Dari Unit-00:
+
+```bash
+nc -zv -w 3 192.243.4.58 5000
+echo "Test soal 12 dari Unit-00" | nc -N -w 3 192.243.4.58 5000
+```
+
+| Pengujian setelah perbaikan | Hasil |
+|---|---|
+| Casper ke `8.8.8.8` | Berhasil |
+| Casper ke `deb.debian.org` | Berhasil |
+| `apk update` pada Casper | Exit code 0 |
+| Unit-00 ke Casper TCP 5000 | Berhasil, pesan diterima |
+| Lilith dan Balthasar melakukan ping ke Casper | Gagal |
+| Policy INPUT | Tetap DROP |
+
+Penggunaan `apk update` disesuaikan dengan Alpine Linux yang digunakan pada node praktikum. Hasil pengujian menunjukkan bahwa layanan yang dibutuhkan telah pulih tanpa menghilangkan kebijakan default deny.
+
+**Dokumentasi yang disertakan:**
+
+![Diagnosis firewall Casper](assets/12-diagnosis.png)
+
+![Pengujian setelah hardening](assets/12-pengujian.png)
+
+![Konfigurasi akhir firewall dan log penerimaan](assets/12-firewall-akhir.png)
+
 # Soal 13 - Konfigurasi Firewall dan Pengamanan Jaringan
 
 ## 13.1. Pembatasan Akses TCP pada Balthasar 
@@ -469,7 +945,7 @@ Hasil tersebut menunjukkan bahwa pembatasan berhasil diterapkan terhadap ping be
 
 ![Counter rule DROP Tokyo3-Core](assets/15-iptables-tokyo.png)
 
-## Soal 16 - Pencatatan dan Penolakan Port Sensitif Tokyo3-Core 
+# Soal 16 - Pencatatan dan Penolakan Port Sensitif Tokyo3-Core 
 
 ### Tujuan
 
@@ -511,7 +987,7 @@ Perbedaan counter tersebut berkaitan dengan percobaan koneksi yang dilakukan pad
 
 ![Counter LOG dan REJECT](assets/16-iptables-tokyo.png)
 
-## Soal 17 - Pengalihan Koneksi TCP Menggunakan DNAT 
+# Soal 17 - Pengalihan Koneksi TCP Menggunakan DNAT 
 
 ### Tujuan
 
@@ -530,7 +1006,7 @@ Parameter yang digunakan:
 | Sumber | Casper (`192.243.4.58`) |
 | Tujuan awal | Zeruel (`192.243.4.82`) |
 | Port tujuan | TCP 9000 |
-| Tujuan pengalihan | Pen-Pen (`192.243.3.194`) |
+| Tujuan pengalihan | Pen-Pen (`192.243.3.195`) |
 | Router pengalih | Fuyutsuki |
 
 Listener TCP port 9000 dijalankan pada Pen-Pen dan Zeruel. Koneksi dari Casper tetap diarahkan ke IP Zeruel, kemudian diteruskan oleh aturan DNAT ke Pen-Pen.
@@ -570,7 +1046,7 @@ Pemeriksaan alternatif menggunakan tabel NAT menunjukkan bahwa aturan DNAT telah
 
 ![Counter DNAT Fuyutsuki](assets/17-fuyutsuki.png)
 
-## Soal 18 - Pembatasan Akses ke Zona Monolith dan Radar 
+# Soal 18 - Pembatasan Akses ke Zona Monolith dan Radar 
 
 ### Tujuan
 
@@ -640,3 +1116,194 @@ Hasil counter menunjukkan bahwa aturan ACCEPT dan DROP telah menerima paket sesu
 ![Ping Lilith ke Zeruel gagal](assets/18-ping-lilith.png)
 
 ![Counter firewall Shigeru](assets/18-shigeru.png)
+
+# Soal 19 - Isolasi Armisael dari Jaringan Geofront
+
+### Tujuan
+
+Armisael harus diisolasi dari jaringan secara dua arah tanpa mengganggu Zeruel yang berada pada switch dan subnet yang sama. Pengujian dilakukan terhadap ICMP dan koneksi TCP menuju Seele, Zeruel dan Lilith.
+
+### Konfigurasi
+
+| Node | IP Address | Port pengujian |
+|---|---|---|
+| Armisael | `192.243.4.83` | TCP 9000 |
+| Zeruel | `192.243.4.82` | TCP 9000 |
+| Lilith | `192.243.4.74` | TCP 9000 |
+| Seele | `8.8.8.8` | TCP 53 |
+
+Sebelum isolasi, listener TCP 9000 diaktifkan pada Armisael, Zeruel dan Lilith menggunakan `/root/soal19.sh`.
+
+```bash
+nohup /usr/bin/nc -4 -l -k -d 9000 >> /root/port-9000.log 2>&1 < /dev/null &
+netstat -lnt
+```
+
+Isolasi diterapkan dari luar node melalui GNS3 dengan melakukan klik kanan pada link Armisael menuju Switch-Monolith dan memilih **Suspend**. Hanya link Armisael yang disuspend, sedangkan node Armisael, link Zeruel dan link Shigeru tetap aktif.
+
+Metode ini dipilih karena komunikasi Armisael dan Zeruel yang berada pada subnet yang sama berlangsung langsung melalui switch. Firewall FORWARD pada Shigeru tidak dapat memblokir traffic Layer 2 tersebut.
+
+### Pengujian
+
+Sebelum isolasi, Armisael dapat mengakses Seele, Zeruel dan Lilith menggunakan ping dan netcat. Setelah link disuspend, pengujian berikut dilakukan pada Armisael:
+
+```bash
+ping -c 2 -W 2 192.243.4.81
+ping -c 2 -W 2 8.8.8.8
+nc -zv -w 3 8.8.8.8 53
+ping -c 2 -W 2 192.243.4.82
+nc -zv -w 3 192.243.4.82 9000
+ping -c 2 -W 2 192.243.4.74
+nc -zv -w 3 192.243.4.74 9000
+```
+
+Pengujian pembanding pada Zeruel:
+
+```bash
+ping -c 2 8.8.8.8
+nc -zv -w 3 8.8.8.8 53
+ping -c 2 192.243.4.74
+nc -zv -w 3 192.243.4.74 9000
+ping -c 2 -W 2 192.243.4.83
+nc -zv -w 3 192.243.4.83 9000
+```
+
+| Sumber | Tujuan | Ping | TCP |
+|---|---|---|---|
+| Armisael | Gateway | Gagal | — |
+| Armisael | Seele | Gagal | Gagal |
+| Armisael | Zeruel | Gagal | Gagal |
+| Armisael | Lilith | Gagal | Gagal |
+| Zeruel | Seele | Berhasil | Berhasil |
+| Zeruel | Lilith | Berhasil | Berhasil |
+| Zeruel | Armisael | Gagal | Gagal |
+| Shigeru | Armisael | Gagal | — |
+| Shigeru | Zeruel | Berhasil | — |
+
+Seluruh ping dari Armisael menghasilkan 100% packet loss dan koneksi TCP gagal. Ping dari Zeruel ke Seele dan Lilith menghasilkan 0% packet loss. Pengujian dari Zeruel ke Armisael juga gagal sehingga isolasi dua arah terbukti tanpa mengganggu koneksi Zeruel ke perangkat lain. Hasil yang sama diperoleh setelah link Armisael disuspend kembali sebelum demo.
+
+**Dokumentasi yang disertakan:**
+
+![Pengujian Armisael sebelum isolasi](assets/19-sebelum.png)
+
+![Isolasi link Armisael dan pengujian konektivitas](assets/19-isolasi.png)
+
+![Pengujian Zeruel menuju Armisael](assets/19-zeruel.png)
+
+# Soal 20 - Backup dan Restore Konfigurasi Geofront
+
+### Tujuan
+
+Konfigurasi firewall, NAT dan static routing harus dapat dipulihkan setelah aturan dan rute statis dihapus. Pemulihan dilakukan dua kali berturut-turut untuk membuktikan bahwa script bersifat idempotent dan tidak menghasilkan duplikasi aturan maupun rute.
+
+### Konfigurasi Backup
+
+Tiga node yang dipilih adalah Fuyutsuki sebagai router dengan aturan DNAT, Magi-Casper sebagai host dengan firewall hardening, dan Magi-Balthasar sebagai host dengan pembatasan akses TCP.
+
+| Node | File backup firewall | File restore routing | Rute statis yang dipulihkan |
+|---|---|---|---|
+| Fuyutsuki | `/root/fuyutsuki.rules` | `/root/fuyutsuki.sh` | Default, Medic, Dogma |
+| Magi-Casper | `/root/magi-casper.rules` | `/root/magi-casper.sh` | Default |
+| Magi-Balthasar | `/root/magi-balthasar.rules` | `/root/magi-balthasar.sh` | Default |
+
+Script `/root/soal20.sh` dibuat untuk menjalankan empat mode:
+
+| Mode | Fungsi |
+|---|---|
+| `backup` | Menyimpan firewall dan NAT dengan `iptables-save`, mencatat routing, serta membuat script pemulihan rute |
+| `destroy` | Menghapus rule pada tabel yang telah dibackup dan rute statis yang dipilih |
+| `restore` | Memulihkan firewall dengan `iptables-restore` dan menjalankan script routing |
+| `verify` | Membandingkan jumlah baris dan isi konfigurasi dengan kondisi awal menggunakan `wc -l` dan `diff -u` |
+
+Backup juga menyimpan output `iptables -S`, `iptables -t nat -S`, serta `ip -4 route` yang diurutkan dalam direktori `/root/backup-soal20`. File firewall diperiksa dengan `iptables-restore --test` sebelum penghapusan. Penanda `backup.done` mencegah backup awal tertimpa oleh kondisi yang sudah rusak.
+
+Rute statis dipulihkan menggunakan `ip route replace`, sehingga rute yang sudah tersedia diperbarui, bukan ditambahkan kembali. Default policy firewall dan directly connected route tidak dihapus pada tahap destroy.
+
+### Pengujian Backup dan Restore
+
+Siklus pengujian dilakukan pada masing-masing node secara bergantian:
+
+```bash
+sh /root/soal20.sh backup
+sh /root/soal20.sh verify
+sh /root/soal20.sh destroy
+sh /root/soal20.sh restore
+sh /root/soal20.sh verify
+sh /root/soal20.sh restore
+sh /root/soal20.sh verify
+```
+
+Backup hanya dilakukan satu kali sebelum destroy. Restore kedua dijalankan langsung setelah restore pertama tanpa destroy tambahan.
+
+Hasil perbandingan jumlah baris:
+
+| Node | Konfigurasi | Awal | Destroy | Restore 1 | Restore 2 |
+|---|---|---:|---:|---:|---:|
+| Fuyutsuki | Filter | 3 | 3 | 3 | 3 |
+| Fuyutsuki | NAT | 7 | 4 | 7 | 7 |
+| Fuyutsuki | Routing | 7 | 4 | 7 | 7 |
+| Magi-Casper | Filter | 7 | 3 | 7 | 7 |
+| Magi-Casper | NAT | 4 | 4 | 4 | 4 |
+| Magi-Casper | Routing | 2 | 1 | 2 | 2 |
+| Magi-Balthasar | Filter | 9 | 3 | 9 | 9 |
+| Magi-Balthasar | NAT | 4 | 4 | 4 | 4 |
+| Magi-Balthasar | Routing | 2 | 1 | 2 | 2 |
+
+Jumlah tersebut merupakan jumlah baris output, termasuk default policy, definisi chain, dan connected route, bukan hanya jumlah aturan yang ditambahkan secara manual. Hasil `diff -u` tidak menunjukkan perbedaan isi pada ketiga node setelah kedua restore. Script menampilkan:
+
+```text
+[OK] Konfigurasi identik dengan kondisi awal
+```
+
+### Pengujian Fungsi setelah Restore
+
+Dari Casper dilakukan pengujian:
+
+```bash
+ping -c 3 8.8.8.8
+nc -zv -w 3 192.243.4.59 5000
+nc -zv -w 3 192.243.4.59 5001
+ping -c 3 -W 2 192.243.4.82
+echo "Bukti DNAT setelah restore soal 20" | nc -N -w 3 192.243.4.82 9000
+echo "Exit code: $?"
+```
+
+| Pengujian | Hasil |
+|---|---|
+| Casper ke internet | 0% packet loss |
+| Casper ke Balthasar TCP 5000 dan 5001 | Berhasil |
+| Listener Casper TCP 5000 | LISTEN |
+| Casper melakukan ping ke Zeruel | 0% packet loss |
+| Casper mengirim pesan ke Zeruel TCP 9000 melalui DNAT | Exit code 0 |
+
+Untuk membuktikan tujuan DNAT setelah restore, packet capture dilakukan pada link Switch-Medic menuju Pen-Pen melalui Wireshark. Display filter yang digunakan:
+
+```text
+ip.dst == 192.243.3.195 && tcp.dstport == 9000
+```
+
+Paket TCP menunjukkan sumber `192.243.4.58` dan tujuan hasil translasi `192.243.3.195:9000`. Paket PSH, ACK membawa payload 35 byte. Melalui fitur Follow TCP Stream, pesan `Bukti DNAT setelah restore soal 20` terlihat pada stream. ACK dari Pen-Pen membuktikan paket diterima oleh TCP stack tujuan.
+
+### Kendala dan Pengujian Ulang
+
+Selama pengujian awal, beberapa console GNS3 tidak dapat menerima input. Casper sempat direstart dan listener dipulihkan kembali. Backup tetap tersedia dan konfigurasi akhir kembali identik. Sebagian pengujian negatif firewall setelah restore saat itu tidak dapat diulang karena kendala console.
+
+Pada pengujian ulang tanggal 30 November 2026 sebelum demo, ketiga node kembali diverifikasi dan konfigurasi dinyatakan identik. Lilith tidak dapat melakukan ping ke Casper tetapi berhasil mengakses TCP 5000. Koneksi Lilith ke Balthasar pada port 5000 dan 5001 ditolak langsung. Casper tetap dapat mengakses internet, DNS, dan kedua port Balthasar. Pengiriman pesan DNAT `Testing sebelum demo` juga terbukti muncul pada log `/root/port-9000.log` Pen-Pen.
+
+Dengan demikian, pemulihan berhasil mempertahankan konfigurasi dan fungsi yang diuji tanpa menghasilkan duplikasi setelah restore berulang.
+
+**Dokumentasi yang disertakan:**
+
+![Backup tiga node](assets/20-backup.png)
+
+![Verifikasi dua kali restore Fuyutsuki](assets/20-fuyutsuki-restore.png)
+
+![Verifikasi dua kali restore Casper](assets/20-casper-restore.png)
+
+![Verifikasi restore Balthasar](assets/20-balthasar-restore.png)
+
+![Pengujian fungsi setelah restore](assets/20-test-fungsi.png)
+
+![Capture DNAT menuju Pen-Pen](assets/20-wireshark.png)
+
+![Isi TCP stream setelah restore](assets/20-tcp-stream.png)
