@@ -376,7 +376,7 @@ Kedua pengujian berhasil dengan 0% packet loss. Setelah pemulihan topologi, peng
 
 **Dokumentasi yang disertakan:**
 
-![Firewall Gendou dan pengujian internet Armisael](assets/05-firewall-gendou.png)
+![Firewall Gendou dan pengujian konektivitas](assets/soal_5.png)
 
 # Soal 6 - Konfigurasi IP Statis pada Seluruh Host
 
@@ -447,11 +447,9 @@ Pada pemulihan awal, empat host (Sachiel, Lilith, Zeruel, dan Armisael) sempat k
 
 **Dokumentasi yang disertakan:**
 
-![Konfigurasi dan pengujian Unit-01](assets/06-unit01.png)
+![Konfigurasi Unit-01 sebelum restart](assets/soal_6_before.png)
 
-![Unit-01 setelah restart](assets/06-unit01-restart.png)
-
-![Pengujian 25 host](assets/06-cek-host.png)
+![Konfigurasi dan konektivitas Unit-01 setelah restart](assets/soal_6_after.png)
 
 # Soal 7 - Konfigurasi TCP Listener pada MAGI
 
@@ -498,9 +496,9 @@ Pada masing-masing MAGI, listener dan pesan diperiksa menggunakan `netstat -lnt`
 
 **Dokumentasi yang disertakan:**
 
-![Konfigurasi listener MAGI](assets/07-listener-magi.png)
+![Konfigurasi TCP listener pada MAGI](assets/soal_7.png)
 
-![Pengiriman dan penerimaan pesan MAGI](assets/07-test-magi.png)
+![Pemeriksaan listener dan pengujian MAGI](assets/soal_7_cek.png)
 
 # Soal 8 - Pengujian Layanan TCP Pen-Pen dan Tokyo3-Core
 
@@ -541,9 +539,9 @@ Port 22 tidak memiliki listener sehingga sistem mengirim TCP reset. Penolakan te
 
 **Dokumentasi yang disertakan:**
 
-![Listener Pen-Pen dan Tokyo3-Core](assets/08-listener.png)
+![Konfigurasi listener Pen-Pen dan Tokyo3-Core](assets/soal_8_konfig.png)
 
-![Pengujian respons dan port tertutup](assets/08-test-layanan.png)
+![Pengujian layanan TCP dari Lilith](assets/soal_8_tes_lilith.png)
 
 # Soal 9 - Troubleshooting Routing pada Shigeru
 
@@ -605,13 +603,15 @@ Pemeriksaan akhir menunjukkan default route menuju `192.243.4.129`, IP forwardin
 
 **Dokumentasi yang disertakan:**
 
-![Diagnosis routing Shigeru](assets/09-diagnosis.png)
+![Pelaksanaan sabotase routing Shigeru](assets/soal_9_break.png)
 
-![Ping Lilith saat sabotase](assets/09-lilith.png)
+![Ping Lilith ke Armisael saat sabotase](assets/soal_9_lilith.png)
 
-![Ping Armisael menuju gateway](assets/09-armisael.png)
+![Ping Armisael ke IP miliknya sendiri saat sabotase](assets/soal_9_armisael.png)
 
-![Pengujian setelah perbaikan](assets/09-perbaikan.png)
+![Konfigurasi dan pengujian setelah perbaikan routing](assets/soal_9_afterfix.png)
+
+Catatan dokumentasi: screenshot `soal_9_armisael.png` menunjukkan ping ke IP Armisael sendiri (`192.243.4.83`), bukan ke gateway (`192.243.4.81`). Screenshot tersebut tidak membuktikan konektivitas gateway saat sabotase.
 
 # Soal 10 - Troubleshooting NAT pada Misato dan Gendou
 
@@ -676,13 +676,19 @@ Pemeriksaan tabel NAT menunjukkan rule SNAT palsu dan RETURN telah hilang. MASQU
 
 **Dokumentasi yang disertakan:**
 
-![Pengujian Cage dan Spy saat sabotase](assets/10-sabotase.png)
+![Pemeriksaan konfigurasi awal](assets/soal_10_config.png)
 
-![Diagnosis NAT Misato dan Gendou](assets/10-diagnosis.png)
+![Pelaksanaan sabotase NAT](assets/soal_10_break.png)
 
-![Pengujian setelah perbaikan NAT](assets/10-perbaikan.png)
+![Pengujian konektivitas saat sabotase](assets/soal_10_break_node.png)
 
-![Pemeriksaan counter NAT](assets/10-counter.png)
+![Diagnosis penyebab kerusakan NAT](assets/soal_10_penyebab.png)
+
+![Konfigurasi setelah perbaikan NAT](assets/soal_10_afterfix.png)
+
+![Pengujian konektivitas setelah perbaikan](assets/soal_10_afterfix_2.png)
+
+![Pemeriksaan counter NAT setelah perbaikan](assets/soal_10_afterfix_3.png)
 
 # Soal 11 - Pemblokiran ICMP Echo-request pada Casper
 
@@ -722,9 +728,9 @@ Pada Casper dilakukan pemeriksaan log `/root/port-5000.log` serta counter chain 
 
 **Dokumentasi yang disertakan:**
 
-![Pengujian ping masuk Casper](assets/11-ping-masuk.png)
+![Pengujian ping Casper dan node lain](assets/soal_11_ping.png)
 
-![Pengujian ping keluar dan TCP Casper](assets/11-ping-tcp.png)
+![Pemblokiran ping masuk dan pengujian TCP Casper](assets/soal_11_block.png)
 
 # Soal 12 - Troubleshooting dan Hardening Firewall Casper
 
@@ -796,11 +802,17 @@ Penggunaan `apk update` disesuaikan dengan Alpine Linux yang digunakan pada node
 
 **Dokumentasi yang disertakan:**
 
-![Diagnosis firewall Casper](assets/12-diagnosis.png)
+![Kondisi firewall Casper sebelum sabotase](assets/soal_12_before.png)
 
-![Pengujian setelah hardening](assets/12-pengujian.png)
+![Kondisi Casper saat sabotase](assets/soal_12_break.png)
 
-![Konfigurasi akhir firewall dan log penerimaan](assets/12-firewall-akhir.png)
+![Diagnosis firewall Casper](assets/soal_12_diagnosis.png)
+
+![Konfigurasi firewall setelah perbaikan](assets/soal_12_afterfix.png)
+
+![Pengujian konektivitas setelah hardening](assets/soal_12_afterfix_2.png)
+
+![Pemeriksaan firewall akhir dan log penerimaan](assets/soal_12_afterfix_3.png)
 
 # Soal 13 - Konfigurasi Firewall dan Pengamanan Jaringan
 
@@ -1184,11 +1196,11 @@ Seluruh ping dari Armisael menghasilkan 100% packet loss dan koneksi TCP gagal. 
 
 **Dokumentasi yang disertakan:**
 
-![Pengujian Armisael sebelum isolasi](assets/19-sebelum.png)
+![Pengujian Armisael sebelum isolasi](assets/soal_19_sebelum_isolasi.png)
 
-![Isolasi link Armisael dan pengujian konektivitas](assets/19-isolasi.png)
+![Isolasi link Armisael dan pengujian konektivitas](assets/soal_19_setelah_isolasi.png)
 
-![Pengujian Zeruel menuju Armisael](assets/19-zeruel.png)
+![Pengujian Zeruel menuju Armisael setelah isolasi](assets/soal_19_setelah_isolasi_2.png)
 
 # Soal 20 - Backup dan Restore Konfigurasi Geofront
 
@@ -1294,16 +1306,20 @@ Dengan demikian, pemulihan berhasil mempertahankan konfigurasi dan fungsi yang d
 
 **Dokumentasi yang disertakan:**
 
-![Backup tiga node](assets/20-backup.png)
+![Backup konfigurasi tiga node](assets/soal_20.png)
 
-![Verifikasi dua kali restore Fuyutsuki](assets/20-fuyutsuki-restore.png)
+![Penghapusan konfigurasi Fuyutsuki setelah backup](assets/soal_20_Fuyutsuki.png)
 
-![Verifikasi dua kali restore Casper](assets/20-casper-restore.png)
+![Verifikasi restore Fuyutsuki](assets/soal_20_Fuyutsuki_Restore.png)
 
-![Verifikasi restore Balthasar](assets/20-balthasar-restore.png)
+![Penghapusan konfigurasi Casper setelah backup](assets/soal_20_Casper.png)
 
-![Pengujian fungsi setelah restore](assets/20-test-fungsi.png)
+![Verifikasi restore Casper](assets/soal_20_Casper_Restore.png)
 
-![Capture DNAT menuju Pen-Pen](assets/20-wireshark.png)
+![Penghapusan konfigurasi Balthasar setelah backup](assets/soal_20_Balthasar.png)
 
-![Isi TCP stream setelah restore](assets/20-tcp-stream.png)
+![Verifikasi restore Balthasar](assets/soal_20_Balthasar_Restore.png)
+
+![Pengujian fungsi setelah restore dari Casper](assets/soal_20_Casper_Testing.png)
+
+![Bukti DNAT menuju Pen-Pen melalui Wireshark dan TCP stream](assets/soal_20_Wireshark.png)
